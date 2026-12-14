@@ -1,0 +1,6 @@
+{
+  "name": "Jarvis",
+  "description": "Local-first Personal AI Operating System for Android with ten specialized agents, multi-agent orchestrator, Room persistence, Guardian security, voice center, and hybrid offline/Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

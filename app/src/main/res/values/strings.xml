@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="os_brand_title">JARVIS OS</string>
+    <string name="os_brand_subtitle">Personal AI Command Center</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_agents">Agents</string>
+    <string name="nav_activity">Activity</string>
+    <string name="nav_memory">Memory</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Command Center -->
+    <string name="command_bar_placeholder">Command JARVIS or ask any agent…</string>
+    <string name="command_send_cd">Send command</string>
+    <string name="command_mic_cd">Start push-to-talk voice input</string>
+    <string name="command_cancel">Cancel</string>
+    <string name="command_center_title">Command Center</string>
+
+    <!-- Accessibility & Common Actions -->
+    <string name="action_back_cd">Navigate back</string>
+    <string name="action_add">Add</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_approve">Approve</string>
+    <string name="action_reject">Reject</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_sync">Sync Now</string>
+    <string name="action_import_csv">Import CSV</string>
+
+    <!-- Security Notices -->
+    <string name="guardian_active_badge">GUARDIAN ENFORCED</string>
+    <string name="production_local_badge">LOCAL-FIRST • PRODUCTION</string>
+    <string name="firebase_ai_notice">Cloud Gemini AI requires enabling Firebase AI Logic in AI Studio. Local Offline Deterministic Engine is active for all 10 agents.</string>
+</resources>
