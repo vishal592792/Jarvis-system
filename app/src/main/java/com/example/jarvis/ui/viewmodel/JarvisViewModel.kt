@@ -100,6 +100,9 @@ class JarvisViewModel(private val container: JarvisContainer) : ViewModel() {
     private val _exportedJson = MutableStateFlow<String?>(null)
     val exportedJson: StateFlow<String?> = _exportedJson.asStateFlow()
 
+    private val _customApiTestStatus = MutableStateFlow<String?>(null)
+    val customApiTestStatus: StateFlow<String?> = _customApiTestStatus.asStateFlow()
+
     private var activeCommandJob: Job? = null
 
     val isOnline: Boolean
@@ -430,6 +433,58 @@ class JarvisViewModel(private val container: JarvisContainer) : ViewModel() {
         repo.recordAudit(AgentIds.GUARDIAN, "VAULT_UPDATED", "INFO", "Encrypted custom credential saved in Android Keystore.")
         postNotice("Credential encrypted in Android Keystore.")
     }
+
+    fun saveCustomApiProvider(
+        providerLabel: String,
+        baseUrl: String,
+        model: String,
+        apiKey: String
+    ) = viewModelScope.launch {
+        val trimmedUrl = baseUrl.trim()
+        if (!com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint(trimmedUrl)) {
+            postNotice("Endpoint must use HTTPS (or localhost/LAN HTTP for Ollama/LM Studio).")
+            return@launch
+        }
+        repo.preferences.setCustomApiConfig(providerLabel, trimmedUrl, model)
+        if (apiKey.isNotBlank()) {
+            container.vault.putSecret(com.example.jarvis.core.security.SecureVault.KEY_CUSTOM_API_CREDENTIAL, apiKey.trim())
+        }
+        repo.preferences.setAiProvider(AiProviderMode.CUSTOM_API_PROVIDER)
+        repo.recordAudit(
+            AgentIds.GUARDIAN,
+            "CUSTOM_AI_CONFIGURED",
+            "INFO",
+            "Configured Custom AI Provider ($providerLabel • $model)",
+            "Endpoint: $trimmedUrl (API key stored in Android Keystore)"
+        )
+        _customApiTestStatus.value = null
+        postNotice("Custom AI API Provider saved and activated.")
+    }
+
+    fun revokeCustomApiKey() = viewModelScope.launch {
+        container.vault.removeSecret(com.example.jarvis.core.security.SecureVault.KEY_CUSTOM_API_CREDENTIAL)
+        _customApiTestStatus.value = "API key revoked from Android Keystore."
+        repo.recordAudit(AgentIds.GUARDIAN, "CUSTOM_AI_KEY_REVOKED", "WARN", "Revoked custom AI API key from Keystore.")
+        postNotice("Custom AI API key removed from Android Keystore.")
+    }
+
+    fun testCustomApiConnection() = viewModelScope.launch {
+        _isBusy.value = true
+        _customApiTestStatus.value = "Testing custom API endpoint…"
+        val current = repo.preferences.current()
+        container.aiRouter.testCustomProvider(current)
+            .onSuccess { msg ->
+                _customApiTestStatus.value = msg
+                postNotice("Custom AI Provider connected!")
+            }
+            .onFailure { err ->
+                val detail = "Connection failed: ${err.message ?: "Unknown error"}"
+                _customApiTestStatus.value = detail
+                postNotice(detail)
+            }
+        _isBusy.value = false
+    }
+
     fun getMaskedCustomCredential(): String? =
         container.vault.getMaskedPreview(com.example.jarvis.core.security.SecureVault.KEY_CUSTOM_API_CREDENTIAL)
     fun clearCommandHistory() = viewModelScope.launch {

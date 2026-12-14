@@ -22,7 +22,7 @@ class JarvisContainer(context: Context) {
     val vault: SecureVault = SecureVault(appContext)
     val networkMonitor: NetworkMonitor = NetworkMonitor(appContext)
     val workspaceClient: GoogleWorkspaceNetworkClient = GoogleWorkspaceNetworkClient()
-    val aiRouter: AiProviderRouter = AiProviderRouter(networkMonitor)
+    val aiRouter: AiProviderRouter = AiProviderRouter(networkMonitor, vault)
 
     val repository: JarvisRepository = JarvisRepository(
         context = appContext,

@@ -19,6 +19,7 @@ private val Context.jarvisDataStore by preferencesDataStore(name = "jarvis_os_pr
 
 enum class AiProviderMode(val label: String) {
     OFFLINE_DETERMINISTIC("Offline Deterministic Engine"),
+    CUSTOM_API_PROVIDER("Custom AI API Provider"),
     FIREBASE_AI_LOGIC("Firebase AI Logic (Requires Setup)"),
     LOCAL_ON_DEVICE("On-Device Engine")
 }
@@ -35,6 +36,9 @@ data class JarvisSettings(
     // AI & Budgets
     val aiProviderMode: AiProviderMode = AiProviderMode.OFFLINE_DETERMINISTIC,
     val selectedModel: String = "jarvis-deterministic-v1",
+    val customApiProviderLabel: String = "OpenAI",
+    val customApiBaseUrl: String = "https://api.openai.com/v1/chat/completions",
+    val customApiModel: String = "gpt-4o-mini",
     val forceOfflineMode: Boolean = false,
     val maxTokensPerCommand: Int = 4096,
     val dailyRequestBudget: Int = 100,
@@ -78,6 +82,9 @@ class JarvisPreferences(private val context: Context) {
                 AiProviderMode.valueOf(prefs[KEY_AI_PROVIDER] ?: AiProviderMode.OFFLINE_DETERMINISTIC.name)
             }.getOrDefault(AiProviderMode.OFFLINE_DETERMINISTIC),
             selectedModel = prefs[KEY_SELECTED_MODEL] ?: "jarvis-deterministic-v1",
+            customApiProviderLabel = prefs[KEY_CUSTOM_API_LABEL] ?: "OpenAI",
+            customApiBaseUrl = prefs[KEY_CUSTOM_API_URL] ?: "https://api.openai.com/v1/chat/completions",
+            customApiModel = prefs[KEY_CUSTOM_API_MODEL] ?: "gpt-4o-mini",
             forceOfflineMode = prefs[KEY_FORCE_OFFLINE] ?: false,
             maxTokensPerCommand = prefs[KEY_MAX_TOKENS] ?: 4096,
             dailyRequestBudget = prefs[KEY_DAILY_REQUEST_BUDGET] ?: 100,
@@ -136,6 +143,15 @@ class JarvisPreferences(private val context: Context) {
 
     suspend fun setSelectedModel(model: String) {
         context.jarvisDataStore.edit { it[KEY_SELECTED_MODEL] = model }
+    }
+
+    suspend fun setCustomApiConfig(providerLabel: String, baseUrl: String, model: String) {
+        context.jarvisDataStore.edit {
+            it[KEY_CUSTOM_API_LABEL] = providerLabel.trim().ifBlank { "Custom API" }
+            it[KEY_CUSTOM_API_URL] = baseUrl.trim()
+            it[KEY_CUSTOM_API_MODEL] = model.trim().ifBlank { "gpt-4o-mini" }
+            it[KEY_SELECTED_MODEL] = model.trim().ifBlank { "gpt-4o-mini" }
+        }
     }
 
     suspend fun setForceOffline(enabled: Boolean) {
@@ -216,6 +232,9 @@ class JarvisPreferences(private val context: Context) {
         private val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         private val KEY_AI_PROVIDER = stringPreferencesKey("ai_provider")
         private val KEY_SELECTED_MODEL = stringPreferencesKey("selected_model")
+        private val KEY_CUSTOM_API_LABEL = stringPreferencesKey("custom_api_label")
+        private val KEY_CUSTOM_API_URL = stringPreferencesKey("custom_api_url")
+        private val KEY_CUSTOM_API_MODEL = stringPreferencesKey("custom_api_model")
         private val KEY_FORCE_OFFLINE = booleanPreferencesKey("force_offline")
         private val KEY_MAX_TOKENS = intPreferencesKey("max_tokens")
         private val KEY_DAILY_REQUEST_BUDGET = intPreferencesKey("daily_request_budget")

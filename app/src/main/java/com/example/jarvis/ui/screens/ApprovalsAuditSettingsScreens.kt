@@ -21,10 +21,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -229,10 +235,12 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val exportedJson by viewModel.exportedJson.collectAsStateWithLifecycle()
+    val customApiTestStatus by viewModel.customApiTestStatus.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     var showGmailDialog by remember { mutableStateOf(false) }
     var showCalDialog by remember { mutableStateOf(false) }
-    var showVaultDialog by remember { mutableStateOf(false) }
+    var showCustomAiDialog by remember { mutableStateOf(false) }
     var showWipeConfirm by remember { mutableStateOf(false) }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -276,38 +284,90 @@ fun SettingsScreen(
 
             // AI ENGINE & BUDGETS
             item {
-                SectionHeader("AI Provider & Execution Limits")
+                SectionHeader("AI Provider & Custom API")
                 BentoCard(accentBorder = true, modifier = Modifier.fillMaxWidth()) {
-                    Text("Active Mode", style = MaterialTheme.typography.titleSmall)
+                    Text("Active AI Engine", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(AiProviderMode.entries) { mode ->
                             FilterChip(
                                 selected = settings.aiProviderMode == mode,
                                 onClick = { viewModel.setAiProvider(mode) },
-                                label = { Text(mode.label) }
+                                label = { Text(mode.label) },
+                                modifier = Modifier.testTag("ai_mode_chip_${mode.name}")
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.firebase_ai_notice),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = WarmAmber
-                    )
+
+                    Spacer(Modifier.height(10.dp))
+                    val maskedKey = viewModel.getMaskedCustomCredential()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Custom API: ${settings.customApiProviderLabel} (${settings.customApiModel})",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = settings.customApiBaseUrl,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = if (maskedKey != null) "Keystore Key: $maskedKey" else "API Key: Not configured (optional for local Ollama)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (maskedKey != null) VerifiedEmerald else WarmAmber
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { showCustomAiDialog = true },
+                            modifier = Modifier.weight(1f).testTag("configure_custom_ai_btn")
+                        ) {
+                            Text("Configure Custom API")
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.testCustomApiConnection() },
+                            enabled = !isBusy,
+                            modifier = Modifier.testTag("test_custom_ai_btn")
+                        ) {
+                            Text(if (isBusy) "Testing…" else "Test API")
+                        }
+                    }
+
+                    if (!customApiTestStatus.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        val isOk = customApiTestStatus.orEmpty().startsWith("Connected")
+                        StatusPill(
+                            text = customApiTestStatus.orEmpty(),
+                            color = if (isOk) VerifiedEmerald else CriticalRed
+                        )
+                    }
+
+                    if (settings.aiProviderMode == AiProviderMode.FIREBASE_AI_LOGIC) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.firebase_ai_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WarmAmber
+                        )
+                    }
+
                     Spacer(Modifier.height(8.dp))
                     SettingSwitchRow("Force Offline Mode", settings.forceOfflineMode) { viewModel.setForceOffline(it) }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "Requests used: ${settings.requestsUsedToday}/${settings.dailyRequestBudget} • Max tokens: ${settings.maxTokensPerCommand} • Timeout: ${settings.commandTimeoutSeconds}s • Spend Cap: $${"%.2f".format(settings.monthlySpendLimitUsd)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { showVaultDialog = true }) {
-                        val preview = viewModel.getMaskedCustomCredential()
-                        Text(if (preview != null) "Android Keystore Vault ($preview)" else "Store Encrypted Credential (Keystore)")
-                    }
                 }
             }
 
@@ -446,32 +506,18 @@ fun SettingsScreen(
         )
     }
 
-    if (showVaultDialog) {
-        var secret by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showVaultDialog = false },
-            title = { Text("Android Keystore Vault") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Stored locally using hardware-backed AES-256-GCM encryption. Never logged or committed.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedTextField(
-                        value = secret,
-                        onValueChange = { secret = it },
-                        label = { Text("Encrypted credential value") },
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.saveCustomCredential(secret)
-                    showVaultDialog = false
-                }) { Text("Encrypt & Save") }
-            },
-            dismissButton = { TextButton(onClick = { showVaultDialog = false }) { Text("Cancel") } }
+    if (showCustomAiDialog) {
+        CustomAiProviderDialog(
+            initialLabel = settings.customApiProviderLabel,
+            initialUrl = settings.customApiBaseUrl,
+            initialModel = settings.customApiModel,
+            maskedExistingKey = viewModel.getMaskedCustomCredential(),
+            onDismiss = { showCustomAiDialog = false },
+            onRevokeKey = { viewModel.revokeCustomApiKey() },
+            onSave = { label, url, model, apiKey ->
+                viewModel.saveCustomApiProvider(label, url, model, apiKey)
+                showCustomAiDialog = false
+            }
         )
     }
 
@@ -519,4 +565,125 @@ private fun SettingSwitchRow(
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
+}
+
+private data class CustomAiPreset(
+    val label: String,
+    val url: String,
+    val defaultModel: String
+)
+
+private val customAiPresets = listOf(
+    CustomAiPreset("OpenAI", "https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
+    CustomAiPreset("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "openai/gpt-4o-mini"),
+    CustomAiPreset("Groq", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+    CustomAiPreset("Together", "https://api.together.xyz/v1/chat/completions", "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
+    CustomAiPreset("Ollama (Local)", "http://10.0.2.2:11434/v1/chat/completions", "llama3.2"),
+    CustomAiPreset("Custom", "https://", "")
+)
+
+@Composable
+private fun CustomAiProviderDialog(
+    initialLabel: String,
+    initialUrl: String,
+    initialModel: String,
+    maskedExistingKey: String?,
+    onDismiss: () -> Unit,
+    onRevokeKey: () -> Unit,
+    onSave: (label: String, url: String, model: String, apiKey: String) -> Unit
+) {
+    var providerLabel by remember { mutableStateOf(initialLabel) }
+    var endpointUrl by remember { mutableStateOf(initialUrl) }
+    var modelName by remember { mutableStateOf(initialModel) }
+    var apiKey by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Custom AI API Provider") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Connect any OpenAI-compatible Chat Completions API. Keys are encrypted via Android Keystore (AES-256-GCM) and never logged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(customAiPresets) { preset ->
+                        FilterChip(
+                            selected = providerLabel.equals(preset.label, ignoreCase = true),
+                            onClick = {
+                                providerLabel = preset.label
+                                if (preset.url != "https://") endpointUrl = preset.url
+                                if (preset.defaultModel.isNotBlank()) modelName = preset.defaultModel
+                            },
+                            label = { Text(preset.label) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = providerLabel,
+                    onValueChange = { providerLabel = it },
+                    label = { Text("Provider Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("custom_ai_label_input")
+                )
+                OutlinedTextField(
+                    value = endpointUrl,
+                    onValueChange = { endpointUrl = it },
+                    label = { Text("API Endpoint URL (HTTPS or Local)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("custom_ai_url_input")
+                )
+                OutlinedTextField(
+                    value = modelName,
+                    onValueChange = { modelName = it },
+                    label = { Text("Model ID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("custom_ai_model_input")
+                )
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = {
+                        Text(
+                            if (maskedExistingKey != null) "API Key (leave blank to keep $maskedExistingKey)"
+                            else "API Key (Bearer token)"
+                        )
+                    },
+                    singleLine = true,
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                imageVector = if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (showKey) "Hide API key" else "Show API key"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("custom_ai_key_input")
+                )
+                if (maskedExistingKey != null) {
+                    TextButton(
+                        onClick = onRevokeKey,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CriticalRed)
+                    ) {
+                        Text("Revoke Stored API Key")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(providerLabel, endpointUrl, modelName, apiKey) },
+                enabled = endpointUrl.isNotBlank() && modelName.isNotBlank(),
+                modifier = Modifier.testTag("custom_ai_save_btn")
+            ) {
+                Text("Save & Activate")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

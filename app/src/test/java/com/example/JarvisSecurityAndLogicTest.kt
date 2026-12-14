@@ -170,4 +170,14 @@ class JarvisSecurityAndLogicTest {
         assertTrue(marked[1].hasConflict)
         assertFalse(marked[2].hasConflict)
     }
+
+    @Test
+    fun customEndpointValidatorEnforcesHttpsOrLocalOnly() {
+        assertTrue(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("https://api.openai.com/v1/chat/completions"))
+        assertTrue(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("https://openrouter.ai/api/v1/chat/completions"))
+        assertTrue(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("http://10.0.2.2:11434/v1/chat/completions"))
+        assertTrue(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("http://localhost:11434/v1/chat/completions"))
+        assertFalse(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("http://api.openai.com/v1/chat/completions"))
+        assertFalse(com.example.jarvis.core.ai.CustomEndpointValidator.isAllowedEndpoint("file:///etc/passwd"))
+    }
 }
